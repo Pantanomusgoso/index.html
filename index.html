@@ -1,0 +1,393 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Visor Geoespacial San Pablo Huitzo</title>
+
+<link rel="stylesheet"
+href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f3f6f3;
+}
+
+.header {
+  background: #174d35;
+  color: white;
+  padding: 18px;
+  text-align: center;
+}
+
+.header h2 {
+  margin: 0 0 6px;
+  font-size: 22px;
+}
+
+.header p {
+  margin: 0;
+  font-size: 13px;
+}
+
+.tools {
+  padding: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  background: white;
+  align-items: center;
+}
+
+input {
+  flex: 1;
+  min-width: 180px;
+  padding: 11px;
+  border: 1px solid #bbb;
+  border-radius: 6px;
+}
+
+button {
+  padding: 10px 13px;
+  background: #24734e;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+button:hover { background: #155438; }
+
+#map {
+  width: 100%;
+  height: 650px;
+}
+
+.info {
+  background: white;
+  padding: 12px;
+  font-size: 13px;
+  color: #333;
+}
+
+#status {
+  color: #246b45;
+  font-weight: bold;
+}
+
+.footer {
+  background: #174d35;
+  color: white;
+  padding: 10px;
+  text-align: center;
+  font-size: 12px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">
+  <h2>VISOR GEOESPACIAL</h2>
+  <p>San Pablo Huitzo, Oaxaca, México</p>
+</div>
+
+<div class="tools">
+  <input id="busqueda"
+    type="text"
+    placeholder="Buscar localidad o lugar...">
+
+  <button onclick="buscarLugar()">Buscar</button>
+
+  <button onclick="miUbicacion()">
+    Mi ubicación
+  </button>
+
+  <button onclick="centrarMapa()">
+    Vista inicial
+  </button>
+</div>
+
+<div id="map"></div>
+
+<div class="info">
+  <b>Coordenadas:</b>
+  <span id="coordenadas">Haz clic sobre el mapa</span>
+  <br><br>
+  <b>Estado del límite municipal:</b>
+  <span id="status">Buscando información geográfica...</span>
+  <br><br>
+  <b>Capas disponibles:</b>
+  Calles, satélite, relieve y límite municipal.
+</div>
+
+<div class="footer">
+  Visor Geoespacial de San Pablo Huitzo |
+  Cartografía: OpenStreetMap y Esri
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script src="https://unpkg.com/osmtogeojson@3.0.0/osmtogeojson.js"></script>
+
+<script>
+
+// COORDENADAS DE SAN PABLO HUITZO
+const centro = [17.27737, -96.88450];
+
+// CREAR MAPA
+const mapa = L.map('map').setView(centro, 12);
+
+
+// CAPA SATELITAL (VISTA INICIAL)
+const satelite = L.tileLayer(
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+  {
+    attribution: 'Tiles &copy; Esri'
+  }
+).addTo(mapa);
+
+// CAPA DE CALLES
+const calles = L.tileLayer(
+  'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+  {
+    attribution: '&copy; OpenStreetMap'
+  }
+);
+
+// CAPA DE RELIEVE
+const relieve = L.tileLayer(
+  'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+  {
+    attribution: '&copy; OpenTopoMap'
+  }
+);
+
+// CAPA TOPOGRÁFICA
+const topografico = L.tileLayer(
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+  {
+    attribution: 'Tiles &copy; Esri'
+  }
+);
+
+// MARCADOR DE LA CABECERA
+const marcador = L.marker(centro)
+.addTo(mapa)
+.bindPopup(
+  '<b>San Pablo Huitzo</b><br>Cabecera municipal, Oaxaca'
+);
+
+// GRUPO PARA EL LÍMITE
+let limiteMunicipal = null;
+
+// CONTROL DE CAPAS
+L.control.layers(
+  {
+    "Mapa de calles": calles,
+    "Imagen satelital": satelite,
+    "Relieve": relieve,
+    "Mapa topográfico": topografico
+  },
+  {
+    "Cabecera municipal": marcador
+  },
+  { collapsed: false }
+).addTo(mapa);
+
+// ESCALA
+L.control.scale({
+  metric: true,
+  imperial: false
+}).addTo(mapa);
+
+// CENTRAR MAPA
+function centrarMapa() {
+  mapa.setView(centro, 12);
+  marcador.openPopup();
+}
+
+// MOSTRAR COORDENADAS AL HACER CLIC
+mapa.on('click', function(e) {
+  document.getElementById('coordenadas').innerHTML =
+    'Latitud: ' + e.latlng.lat.toFixed(6) +
+    ' | Longitud: ' + e.latlng.lng.toFixed(6);
+
+  L.popup()
+    .setLatLng(e.latlng)
+    .setContent(
+      '<b>Coordenadas geográficas</b><br>' +
+      'Latitud: ' + e.latlng.lat.toFixed(6) +
+      '<br>Longitud: ' + e.latlng.lng.toFixed(6)
+    )
+    .openOn(mapa);
+});
+
+// OBTENER LÍMITE MUNICIPAL DE OPENSTREETMAP
+async function cargarLimite() {
+
+  const consulta = `
+    [out:json][timeout:25];
+    relation
+      ["boundary"="administrative"]
+      ["name"="San Pablo Huitzo"]
+      (17.20,-97.00,17.42,-96.75);
+    out body;
+    >;
+    out skel qt;
+  `;
+
+  const servidores = [
+    'https://overpass-api.de/api/interpreter',
+    'https://overpass.kumi.systems/api/interpreter'
+  ];
+
+  for (const servidor of servidores) {
+    try {
+      const respuesta = await fetch(servidor, {
+        method: 'POST',
+        body: 'data=' + encodeURIComponent(consulta)
+      });
+
+      if (!respuesta.ok) continue;
+
+      const datos = await respuesta.json();
+
+      if (!datos.elements || datos.elements.length === 0) {
+        continue;
+      }
+
+      const geojson = osmtogeojson(datos);
+
+      const poligonos = geojson.features.filter(f =>
+        f.geometry &&
+        ['Polygon', 'MultiPolygon'].includes(f.geometry.type)
+      );
+
+      if (!poligonos.length) continue;
+
+      limiteMunicipal = L.geoJSON(
+        {
+          type: 'FeatureCollection',
+          features: poligonos
+        },
+        {
+          style: {
+            color: '#e52b50',
+            weight: 3,
+            fillColor: '#f5a1ad',
+            fillOpacity: 0.18
+          },
+          onEachFeature: function(feature, layer) {
+            layer.bindPopup(
+              '<b>San Pablo Huitzo</b><br>Límite administrativo según OpenStreetMap'
+            );
+          }
+        }
+      ).addTo(mapa);
+
+      mapa.fitBounds(limiteMunicipal.getBounds());
+
+      document.getElementById('status').innerText =
+        'Límite municipal cargado';
+
+      return;
+
+    } catch (error) {
+      console.log('Error consultando servidor:', error);
+    }
+  }
+
+  document.getElementById('status').innerText =
+    'No se pudo cargar el límite. Puedes consultar las demás capas.';
+}
+
+// BUSCAR LOCALIDADES
+async function buscarLugar() {
+
+  const lugar = document.getElementById('busqueda').value.trim();
+
+  if (!lugar) {
+    alert('Escribe el nombre de un lugar.');
+    return;
+  }
+
+  const consulta = encodeURIComponent(
+    lugar + ', San Pablo Huitzo, Oaxaca, México'
+  );
+
+  const url =
+    'https://nominatim.openstreetmap.org/search?format=json&limit=5&q=' +
+    consulta;
+
+  try {
+    const respuesta = await fetch(url);
+    const resultados = await respuesta.json();
+
+    if (!resultados.length) {
+      alert('No se encontró el lugar.');
+      return;
+    }
+
+    const sitio = resultados[0];
+
+    const posicion = [
+      parseFloat(sitio.lat),
+      parseFloat(sitio.lon)
+    ];
+
+    mapa.setView(posicion, 16);
+
+    L.marker(posicion)
+      .addTo(mapa)
+      .bindPopup('<b>' + sitio.display_name + '</b>')
+      .openPopup();
+
+  } catch (error) {
+    alert('No fue posible realizar la búsqueda.');
+  }
+}
+
+// UBICACIÓN DEL USUARIO
+function miUbicacion() {
+
+  if (!navigator.geolocation) {
+    alert('Tu navegador no permite obtener la ubicación.');
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    function(posicion) {
+
+      const ubicacion = [
+        posicion.coords.latitude,
+        posicion.coords.longitude
+      ];
+
+      mapa.setView(ubicacion, 16);
+
+      L.marker(ubicacion)
+        .addTo(mapa)
+        .bindPopup('Tu ubicación actual')
+        .openPopup();
+
+    },
+    function() {
+      alert('No se pudo obtener la ubicación. Revisa los permisos.');
+    }
+  );
+}
+
+// CARGAR LÍMITE
+cargarLimite();
+
+</script>
+
+</body>
+</html>
